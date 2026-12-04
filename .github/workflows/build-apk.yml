@@ -1,0 +1,68 @@
+name: Build Basketball Legacy APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Extract project
+        run: unzip -q BasketballLegacy2027-Android.zip
+
+      - name: Android SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Install dependencies
+        working-directory: BasketballLegacy2027-Android
+        run: npm install
+
+      - name: Prepare Android
+        working-directory: BasketballLegacy2027-Android
+        run: npm run setup
+
+      - name: Generate icons
+        working-directory: BasketballLegacy2027-Android
+        run: npm run icons
+        continue-on-error: true
+
+      - name: Sync Android
+        working-directory: BasketballLegacy2027-Android
+        run: npx cap sync android
+
+      - name: Build APK
+        working-directory: BasketballLegacy2027-Android/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Rename APK
+        run: |
+          cp BasketballLegacy2027-Android/android/app/build/outputs/apk/debug/app-debug.apk BasketballLegacy2027.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: BasketballLegacy2027
+          path: BasketballLegacy2027.apk
